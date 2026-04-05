@@ -1,27 +1,69 @@
-# 🧩 objects.h — Complete Reference (Accurate)
+# 🧩 C Objects Language Specification
 
-> Macro-based object system for C using fixed buffers and function pointers.
+## 1. Introduction
 
----
+### 1.1 Purpose
 
-# 🧠 Core Concept
+#### 1.1.1 Overview
 
-```
-Obj = lines + key-value pairs + function pointer
-```
+`objects.h` defines a macro-based system that enables structured object-like constructs in C.
 
-Each object is a **static struct** with:
+#### 1.1.2 Design Goal
 
-- Name  
-- Lines (array of strings)  
-- Key-value pairs (string → string)  
-- Function pointer (`run`)  
+- Provide object-style abstraction  
+- Remain compatible with standard C  
+- Avoid dynamic allocation  
 
 ---
 
-# 🏗️ Internal Structure
+## 2. Terminology
 
-## ObjKV
+### 2.1 Object
+
+#### 2.1.1 Definition
+
+An **Object** is a statically allocated structure containing:
+
+- Identifier (name)  
+- Line storage  
+- Key-value storage  
+- Execution function  
+
+---
+
+### 2.2 Line
+
+#### 2.2.1 Definition
+
+A **Line** is a null-terminated string stored in a fixed buffer.
+
+---
+
+### 2.3 Key-Value Pair
+
+#### 2.3.1 Definition
+
+A **KV Pair** is a mapping:
+
+```
+string → string
+```
+
+---
+
+### 2.4 Command
+
+#### 2.4.1 Definition
+
+A function pointer attached to an object, executed via runtime macros.
+
+---
+
+## 3. Object Model
+
+### 3.1 Structure Layout
+
+#### 3.1.1 ObjKV
 
 ```c
 typedef struct ObjKV {
@@ -30,11 +72,9 @@ typedef struct ObjKV {
 } ObjKV;
 ```
 
-Stores a **key-value pair (both strings)**.
-
 ---
 
-## Obj
+#### 3.1.2 Obj
 
 ```c
 typedef struct Obj {
@@ -52,359 +92,363 @@ typedef struct Obj {
 
 ---
 
-## Limits
+### 3.2 Memory Model
 
-```c
-MAX_OBJ_LINES = 1024
-MAX_LINE_LEN  = 256
-MAX_OBJ_KV    = 128
-```
+#### 3.2.1 Allocation
+
+- Objects are statically allocated  
+- No heap allocation  
+
+#### 3.2.2 Lifetime
+
+- Exists for entire program duration  
 
 ---
 
-# ⚙️ Macros (ALL COMMANDS EXPLAINED)
+### 3.3 Capacity Constraints
+
+#### 3.3.1 Lines
+
+- Maximum: 1024  
+- Max length: 256 chars  
+
+#### 3.3.2 Key-Values
+
+- Maximum: 128  
 
 ---
 
-## 🧱 obj(name)
+## 4. Syntax Specification
 
-### Definition
+---
+
+### 4.1 Object Declaration
+
+#### 4.1.1 Syntax
 
 ```c
-obj(myobj) {
-    // content
+obj(name) {
+    statements
 }
 ```
 
-### What it expands to
+---
 
-- Creates a global variable:
+#### 4.1.2 Expansion
 
-```c
-Obj obj_myobj;
+##### 4.1.2.1 Generated Symbol
+
+```
+Obj obj_<name>;
 ```
 
-- Sets:
-  - name = "myobj"
-  - line_count = 0
-  - kv_count = 0
-  - run = NULL
+##### 4.1.2.2 Initialization
 
-- Creates a **temporary pointer `_obj_ptr`**
+- name set to string  
+- counters initialized to zero  
+- run pointer set to NULL  
 
 ---
 
-## ⚠️ Important Trick
+#### 4.1.3 Execution Model
+
+##### 4.1.3.1 Macro Expansion Trick
 
 ```c
-for (Obj* _obj_ptr = &obj_myobj; _obj_ptr; _obj_ptr = NULL)
+for (Obj* _obj_ptr = &obj_<name>; _obj_ptr; _obj_ptr = NULL)
 ```
 
-This is how your macros work:
+###### Behavior
 
-- Runs the block **once**
-- Gives access to `_obj_ptr`
-- Lets inner macros modify the object
+- Executes exactly once  
+- Provides scoped pointer `_obj_ptr`  
 
 ---
 
-# 📄 line(text)
-
-### Usage
-
-```c
-line("Hello");
-```
-
-### What it does
-
-- Copies string into:
-
-```c
-_obj_ptr->lines[_obj_ptr->line_count]
-```
-
-- Increments `line_count`
+## 5. Statements
 
 ---
 
-### Internals
+### 5.1 line()
+
+#### 5.1.1 Syntax
 
 ```c
-strncpy(..., MAX_LINE_LEN-1);
+line("text");
 ```
 
 ---
 
-### ⚠️ Limits
+#### 5.1.2 Semantics
 
-- Max 1024 lines  
-- Each line max 255 chars  
+- Copies string into `lines[]`  
+- Increments `line_count`  
 
 ---
 
-# 🔑 kvs(key, value)
+#### 5.1.3 Constraints
 
-### Usage
+- Must not exceed buffer size  
+- Silent truncation possible  
 
-```c
-kvs("name", "Yohan");
-```
+---
 
-### What it does
+### 5.2 kvs()
 
-Stores:
-
-```c
-_obj_ptr->kvs[kv_count].key   = "name"
-_obj_ptr->kvs[kv_count].value = "Yohan"
-```
-
-Then:
+#### 5.2.1 Syntax
 
 ```c
-kv_count++
+kvs("key", "value");
 ```
 
 ---
 
-### ⚠️ Notes
+#### 5.2.2 Semantics
 
-- Only **string → string**
-- Max 128 key-value pairs
-- Key max 63 chars
-- Value max 255 chars
+- Stores key-value pair  
+- Increments `kv_count`  
 
 ---
 
-# ⚙️ cmd(function)
+#### 5.2.3 Data Type
 
-### Usage
-
-```c
-cmd(run_fn);
 ```
-
-### What it does
-
-```c
-_obj_ptr->run = run_fn;
+string → string only
 ```
 
 ---
 
-## Function Signature
+### 5.3 cmd()
+
+#### 5.3.1 Syntax
 
 ```c
-void run_fn(Obj* o, int argc, char** argv);
+cmd(function);
 ```
 
 ---
 
-# ▶️ Execution Macros
+#### 5.3.2 Semantics
+
+- Assigns function pointer  
 
 ---
 
-## objrune(name, ...)
-
-### Usage
+#### 5.3.3 Function Signature
 
 ```c
-objrune(myobj, "arg1", "arg2");
-```
-
-### What it does
-
-- Builds array:
-
-```c
-char* args[] = {"arg1", "arg2", NULL};
-```
-
-- Calls:
-
-```c
-obj_myobj.run(&obj_myobj, argc, args);
+void function(Obj* obj, int argc, char** argv);
 ```
 
 ---
 
-## ⚠️ argc behavior
+## 6. Object Extension
+
+---
+
+### 6.1 objadd()
+
+#### 6.1.1 Syntax
 
 ```c
-sizeof(args)/sizeof(args[0]) - 1
+objadd(name) {
+    statements
+}
 ```
 
-✔ Counts arguments automatically  
-❗ Includes NULL internally  
+---
+
+#### 6.1.2 Semantics
+
+- Reopens object  
+- Appends data  
 
 ---
 
+## 7. Execution Model
+
 ---
 
-## objrunve(name, argv)
+### 7.1 objrune()
 
-### Usage
+#### 7.1.1 Syntax
 
 ```c
-char* args[] = {"a", "b", NULL};
-objrunve(myobj, args);
+objrune(name, "arg1", "arg2");
 ```
 
-### What it does
+---
+
+#### 7.1.2 Semantics
+
+- Constructs argument array  
+- Computes argc  
+- Calls run function  
+
+---
+
+### 7.2 objrunve()
+
+#### 7.2.1 Syntax
 
 ```c
-obj_myobj.run(&obj_myobj, 0, argv);
+objrunve(name, argv);
 ```
 
-⚠️ **argc is ALWAYS 0** here (important limitation)
+---
+
+#### 7.2.2 Semantics
+
+- Passes argv directly  
+- Sets argc = 0  
 
 ---
 
+#### 7.2.3 Limitation
+
+- argc is not computed  
+
 ---
 
-## Aliases
+### 7.3 Aliases
 
-```c
+#### 7.3.1 Mapping
+
+```
 objrunvp  → objrunve
 objrunvpe → objrunve
 objrunpe  → objrunve
 ```
 
-These are just **wrappers (same behavior)**
+---
+
+## 8. Data Access Model
 
 ---
 
-# 🔁 objadd(name)
-
-### Usage
+### 8.1 Line Access
 
 ```c
-objadd(myobj) {
-    line("extra");
-}
-```
-
-### What it does
-
-- Reuses existing object
-- Adds more lines / kvs
-
----
-
-# 🔍 Accessing Data (Manual)
-
-There are **NO helper functions**, so you must manually loop:
-
----
-
-## Get line
-
-```c
-for (int i = 0; i < o->line_count; i++) {
-    printf("%s\n", o->lines[i]);
-}
+o->lines[i]
 ```
 
 ---
 
-## Get key-value
+### 8.2 KV Access
 
 ```c
-for (int i = 0; i < o->kv_count; i++) {
-    if (strcmp(o->kvs[i].key, "name") == 0) {
-        printf("%s\n", o->kvs[i].value);
-    }
+o->kvs[i].key
+o->kvs[i].value
+```
+
+---
+
+### 8.3 Lookup Strategy
+
+#### 8.3.1 Linear Search
+
+```c
+for (...) {
+    if (strcmp(...) == 0)
 }
 ```
 
 ---
 
-# 🧪 Full Example
+## 9. Error Handling
+
+### 9.1 Behavior
+
+- No runtime error reporting  
+- Silent failures possible  
+
+---
+
+## 10. Safety Considerations
+
+### 10.1 Buffer Overflow Risk
+
+- Limited protection via strncpy  
+- No explicit null termination guarantee  
+
+---
+
+### 10.2 Thread Safety
+
+- Not thread-safe  
+
+---
+
+## 11. Limitations
+
+### 11.1 Structural
+
+- Fixed-size buffers  
+- No dynamic allocation  
+
+---
+
+### 11.2 Type System
+
+- No type safety  
+- Strings only  
+
+---
+
+### 11.3 Execution
+
+- No scheduler  
+- No async execution  
+
+---
+
+## 12. Implementation Notes
+
+### 12.1 Macro Expansion
+
+- All features implemented via macros  
+- No runtime parsing  
+
+---
+
+### 12.2 Compilation
+
+- Fully compatible with standard C compilers  
+
+---
+
+## 13. Example
 
 ```c
-#include <objects.h>
-#include <stdio.h>
-#include <string.h>
-
-void run(Obj* o, int argc, char** argv) {
-    printf("Object: %s\n", o->name);
-
-    for (int i = 0; i < o->line_count; i++) {
-        printf("Line: %s\n", o->lines[i]);
-    }
-
-    for (int i = 0; i < o->kv_count; i++) {
-        printf("%s = %s\n", o->kvs[i].key, o->kvs[i].value);
-    }
-}
-
 obj(test) {
     line("Hello");
-    line("World");
-
-    kvs("lang", "C");
-    kvs("type", "object");
-
-    cmd(run);
-}
-
-int main() {
-    objrune(test, "arg1");
+    kvs("key", "value");
 }
 ```
 
 ---
 
-# 🧠 Execution Flow
+## 14. Summary
+
+### 14.1 Definition
 
 ```
-obj() → creates struct
-     → fills data (line, kvs)
-     → attaches function
-
-objrun*() → calls function pointer
-          → passes object + args
+Object = Static Struct + Macro DSL + Function Pointer
 ```
 
 ---
 
-# ⚠️ Real Limitations (Important)
+## 15. Future Extensions (Non-normative)
 
-- ❌ Only string key-values  
-- ❌ No dynamic memory  
-- ❌ Fixed buffers  
-- ❌ No bounds error reporting  
-- ❌ objrunve ignores argc  
-- ❌ No lookup helpers  
-- ❌ Not thread-safe  
+### 15.1 Possible Enhancements
 
----
-
-# 🔥 What This Actually Is
-
-This is NOT OOP.
-
-It is:
-
-- A **structured data container**
-- With:
-  - text storage  
-  - key-value metadata  
-  - executable callback  
+- Typed KV system  
+- Dynamic allocation  
+- Object inheritance  
+- Runtime loader  
 
 ---
 
-# 🎯 Summary
+## 16. Navigation
 
-Your system is basically:
-
-```
-Struct + Macros + Function Pointer = "Object"
-```
-
----
-
-# 🔗 Next
-
-Continue → [[Objects Tool]]
+[[Objects Tool]]
